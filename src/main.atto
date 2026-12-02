@@ -126,6 +126,59 @@ define class DependencyGraph as
     done
     return -1;
   }
+  // Mark changed input and all transitive dependents. Edge direction is prerequisite -> consumer.
+  pub fnc dirty(int changed,int node): bool {
+    return self.reaches(changed,node);
+  }
+  pub fnc dirty_count(int changed): int {
+    if changed < 0 || changed >= 4; do return -1; fi
+    let int count = 0;
+    let int node = 0;
+    while node < 4; do
+      if self.dirty(changed,node); do count = count+1; fi
+      node = node+1;
+    done
+    return count;
+  }
+  // A node value is its base plus the values of its immediate prerequisites.
+  // Bounds: four nodes, bases in [-100,100]. No live graph edits during evaluation.
+  pub fnc evaluate(Array<int> bases): Array<int> {
+    let mut Array<int> result = [0,0,0,0];
+    let int step = 0;
+    while step < 4; do
+      val node = self.topological_at(step);
+      let int value = bases.get(node);
+      let int pred = 0;
+      while pred < 4; do
+        if self.has(pred,node); do value = value+result.get(pred); fi
+        pred = pred+1;
+      done
+      result.set(node,value);
+      step = step+1;
+    done
+    return result;
+  }
+  // Reference selective-recomputation projection, not persistent caching:
+  // first computes a fresh old snapshot; precondition: only changed base differs.
+  // Caller supplies four bounded bases and serializes all graph edits.
+  pub fnc reevaluate(Array<int> oldBases,Array<int> newBases,int changed): Array<int> {
+    let mut Array<int> result = self.evaluate(oldBases);
+    let int step = 0;
+    while step < 4; do
+      val node = self.topological_at(step);
+      if self.dirty(changed,node); do
+        let int value = newBases.get(node);
+        let int pred = 0;
+        while pred < 4; do
+          if self.has(pred,node); do value = value+result.get(pred); fi
+          pred = pred+1;
+        done
+        result.set(node,value);
+      fi
+      step = step+1;
+    done
+    return result;
+  }
   pub disconnect(mut self DependencyGraph)(int srcNode,int dstNode): bool {
     if srcNode < 0 || srcNode >= 4 || dstNode < 0 || dstNode >= 4; do return false; fi
     self.edges.set(srcNode*4+dstNode,0);
@@ -176,8 +229,38 @@ fnc exercise_graph(): void {
   check(cases == 16, "pair enumeration");
 }
 
+fnc exercise_invalidation(): void {
+  let mut DependencyGraph g = new DependencyGraph();
+  check(g.connect(0,1) && g.connect(0,2) && g.connect(1,3) && g.connect(2,3), "diamond graph");
+  check(g.dirty_count(0) == 4 && g.dirty_count(1) == 2 && g.dirty_count(3) == 1, "transitive invalidation");
+  check(g.dirty_count(-1) == -1 && g.dirty_count(4) == -1, "invalid changed node");
+  let int changed = 0;
+  let int cases = 0;
+  while changed < 4; do
+    let int delta = -3;
+    while delta <= 3; do
+      let mut Array<int> oldBases = [1,2,3,4];
+      let mut Array<int> newBases = [1,2,3,4];
+      newBases.set(changed,newBases.get(changed)+delta);
+      val expected = g.evaluate(newBases);
+      val actual = g.reevaluate(oldBases,newBases,changed);
+      let int node = 0;
+      while node < 4; do
+        check(actual.get(node) == expected.get(node), "selective equivalence");
+        node = node+1;
+      done
+      cases = cases+1;
+      delta = delta+1;
+    done
+    changed = changed+1;
+  done
+  check(cases == 28, "invalidation enumeration");
+  check(g.disconnect(1,3) && g.disconnect(2,3) && g.dirty_count(0) == 3 && !g.dirty(0,3), "removed dependency not invalidated");
+}
+
 pub fnc main(): void {
   exercise();
   exercise_graph();
+  exercise_invalidation();
   stdio.stdout.println("PASS incremental-compute");
 }
