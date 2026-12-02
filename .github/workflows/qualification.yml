@@ -95,3 +95,10 @@ jobs:
           cat "$RUNNER_TEMP/topo.actual"
           printf '%s\n' unsat unsat sat sat > "$RUNNER_TEMP/topo.expected"
           diff -u "$RUNNER_TEMP/topo.expected" "$RUNNER_TEMP/topo.actual"
+      - name: Check transitive invalidation equivalence
+        run: |
+          set -euo pipefail
+          z3 formal/invalidation.smt2 > "$RUNNER_TEMP/dirty.actual"
+          cat "$RUNNER_TEMP/dirty.actual"
+          printf '%s\n' unsat unsat sat > "$RUNNER_TEMP/dirty.expected"
+          diff -u "$RUNNER_TEMP/dirty.expected" "$RUNNER_TEMP/dirty.actual"
