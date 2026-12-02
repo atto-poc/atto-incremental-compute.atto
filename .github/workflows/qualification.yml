@@ -102,3 +102,10 @@ jobs:
           cat "$RUNNER_TEMP/dirty.actual"
           printf '%s\n' unsat unsat sat > "$RUNNER_TEMP/dirty.expected"
           diff -u "$RUNNER_TEMP/dirty.expected" "$RUNNER_TEMP/dirty.actual"
+      - name: Check cache graph-edit consistency
+        run: |
+          set -euo pipefail
+          z3 formal/cache-edit.smt2 > "$RUNNER_TEMP/cache.actual"
+          cat "$RUNNER_TEMP/cache.actual"
+          printf '%s\n' unsat unsat unsat sat > "$RUNNER_TEMP/cache.expected"
+          diff -u "$RUNNER_TEMP/cache.expected" "$RUNNER_TEMP/cache.actual"
