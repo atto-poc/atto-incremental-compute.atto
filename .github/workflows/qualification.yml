@@ -88,3 +88,10 @@ jobs:
           cat "$RUNNER_TEMP/graph.actual"
           printf '%s\n' unsat unsat sat sat > "$RUNNER_TEMP/graph.expected"
           diff -u "$RUNNER_TEMP/graph.expected" "$RUNNER_TEMP/graph.actual"
+      - name: Check topological progress and ordering
+        run: |
+          set -euo pipefail
+          z3 formal/topological.smt2 > "$RUNNER_TEMP/topo.actual"
+          cat "$RUNNER_TEMP/topo.actual"
+          printf '%s\n' unsat unsat sat sat > "$RUNNER_TEMP/topo.expected"
+          diff -u "$RUNNER_TEMP/topo.expected" "$RUNNER_TEMP/topo.actual"
