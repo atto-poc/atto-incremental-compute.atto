@@ -68,7 +68,75 @@ fnc exercise(): void {
   done
   check(cases == 625, "enumeration");
 }
+// Four-node dependency graph. Candidate edge must preserve acyclicity.
+// Rows are dependencies of each node; graph edits are serialized.
+define class DependencyGraph as
+  let mut Array<int> edges = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+  pub fnc has(int from,int to): bool {
+    if from < 0 || from >= 4 || to < 0 || to >= 4; do return false; fi
+    return self.edges.get(from*4+to) == 1;
+  }
+  pub fnc reaches(int from,int to): bool {
+    if from < 0 || from >= 4 || to < 0 || to >= 4; do return false; fi
+    if from == to; do return true; fi
+    if self.has(from,to); do return true; fi
+    let int i = 0;
+    while i < 4; do
+      if self.has(from,i) && self.has(i,to); do return true; fi
+      let int j = 0;
+      while j < 4; do
+        if self.has(from,i) && self.has(i,j) && self.has(j,to); do return true; fi
+        j = j+1;
+      done
+      i = i+1;
+    done
+    return false;
+  }
+  pub fnc connect(int from,int to): bool {
+    if from < 0 || from >= 4 || to < 0 || to >= 4; do return false; fi
+    if self.reaches(to,from); do return false; fi
+    self.edges.set(from*4+to,1);
+    return true;
+  }
+  pub fnc disconnect(int from,int to): bool {
+    if from < 0 || from >= 4 || to < 0 || to >= 4; do return false; fi
+    self.edges.set(from*4+to,0);
+    return true;
+  }
+end
+fnc exercise_graph(): void {
+  let mut DependencyGraph g = new DependencyGraph();
+  check(g.connect(0,1) && g.connect(1,2) && g.connect(2,3), "chain");
+  check(g.reaches(0,3) && !g.reaches(3,0), "three-hop closure");
+  check(!g.connect(3,0) && !g.has(3,0), "cycle rejected atomically");
+  check(!g.connect(1,1) && !g.has(1,1), "self cycle rejected");
+  check(g.connect(0,1), "duplicate edge");
+  check(g.disconnect(1,2) && !g.reaches(0,3), "dependency removal");
+  check(g.connect(3,0) && g.reaches(2,1), "new acyclic ordering");
+  check(!g.connect(1,2) && !g.has(1,2), "cycle after reorder rejected");
+  check(!g.connect(-1,2) && !g.disconnect(0,4), "invalid indices");
+  let int a = 0;
+  let int cases = 0;
+  while a < 4; do
+    let int b = 0;
+    while b < 4; do
+      let mut DependencyGraph fresh = new DependencyGraph();
+      if a == b; do
+        check(!fresh.connect(a,b), "no self edge");
+      else
+        check(fresh.connect(a,b) && !fresh.connect(b,a), "two-edge cycle rejected");
+        check(fresh.disconnect(a,b) && fresh.connect(b,a), "reverse after remove");
+      fi
+      cases = cases+1;
+      b = b+1;
+    done
+    a = a+1;
+  done
+  check(cases == 16, "pair enumeration");
+}
+
 pub fnc main(): void {
   exercise();
+  exercise_graph();
   stdio.stdout.println("PASS incremental-compute");
 }
