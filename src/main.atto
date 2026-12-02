@@ -72,6 +72,10 @@ fnc exercise(): void {
 // An edge points from prerequisite to dependent; graph edits are serialized.
 define class DependencyGraph as
   let mut Array<int> edges = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+  let mut Array<int> cachedBases = [0,0,0,0];
+  let mut Array<int> cachedValues = [0,0,0,0];
+  let bool cacheValid = true;
+  let int cacheWork = 0;
   pub fnc has(int srcNode,int dstNode): bool {
     if srcNode < 0 || srcNode >= 4 || dstNode < 0 || dstNode >= 4; do return false; fi
     return self.edges.get(srcNode*4+dstNode) == 1;
@@ -95,7 +99,10 @@ define class DependencyGraph as
   pub connect(mut self DependencyGraph)(int srcNode,int dstNode): bool {
     if srcNode < 0 || srcNode >= 4 || dstNode < 0 || dstNode >= 4; do return false; fi
     if self.reaches(dstNode,srcNode); do return false; fi
-    self.edges.set(srcNode*4+dstNode,1);
+    if !self.has(srcNode,dstNode); do
+      self.edges.set(srcNode*4+dstNode,1);
+      self.cacheValid = false;
+    fi
     return true;
   }
   // Deterministic Kahn traversal: smallest ready node first.
@@ -179,9 +186,42 @@ define class DependencyGraph as
     done
     return result;
   }
+  // Owned, serialized cache. Real graph edits invalidate it. No caller array loans.
+  pub update_base(mut self DependencyGraph)(int changed,int value): bool {
+    if changed < 0 || changed >= 4 || value < -100 || value > 100; do return false; fi
+    let bool rebuild = !self.cacheValid;
+    let bool altered = self.cachedBases.get(changed) != value;
+    self.cachedBases.set(changed,value);
+    self.cacheWork = 0;
+    let int step = 0;
+    while step < 4; do
+      val node = self.topological_at(step);
+      if rebuild || (altered && self.dirty(changed,node)); do
+        let int total = self.cachedBases.get(node);
+        let int pred = 0;
+        while pred < 4; do
+          if self.has(pred,node); do total = total+self.cachedValues.get(pred); fi
+          pred = pred+1;
+        done
+        self.cachedValues.set(node,total);
+        self.cacheWork = self.cacheWork+1;
+      fi
+      step = step+1;
+    done
+    self.cacheValid = true;
+    return true;
+  }
+  pub fnc cached_at(int node): int {
+    if !self.cacheValid || node < 0 || node >= 4; do return -1000000; fi
+    return self.cachedValues.get(node);
+  }
+  pub fnc cache_work(): int { return self.cacheWork; }
   pub disconnect(mut self DependencyGraph)(int srcNode,int dstNode): bool {
     if srcNode < 0 || srcNode >= 4 || dstNode < 0 || dstNode >= 4; do return false; fi
-    self.edges.set(srcNode*4+dstNode,0);
+    if self.has(srcNode,dstNode); do
+      self.edges.set(srcNode*4+dstNode,0);
+      self.cacheValid = false;
+    fi
     return true;
   }
 end
@@ -242,7 +282,9 @@ fnc exercise_invalidation(): void {
       let mut Array<int> oldBases = [1,2,3,4];
       let mut Array<int> newBases = [1,2,3,4];
       newBases.set(changed,newBases.get(changed)+delta);
-      val expected = g.evaluate(newBases);
+      let mut Array<int> oracleBases = [1,2,3,4];
+      oracleBases.set(changed,oracleBases.get(changed)+delta);
+      val expected = g.evaluate(oracleBases);
       val actual = g.reevaluate(oldBases,newBases,changed);
       let int node = 0;
       while node < 4; do
@@ -258,9 +300,28 @@ fnc exercise_invalidation(): void {
   check(g.disconnect(1,3) && g.disconnect(2,3) && g.dirty_count(0) == 3 && !g.dirty(0,3), "removed dependency not invalidated");
 }
 
+fnc exercise_cache(): void {
+  let mut DependencyGraph g = new DependencyGraph();
+  check(g.cached_at(0) == 0 && g.cached_at(3) == 0, "initial cache");
+  check(g.connect(0,1) && g.connect(0,2) && g.connect(1,3) && g.connect(2,3), "cache diamond");
+  check(g.cached_at(0) == -1000000, "stale read rejected");
+  check(!g.update_base(0,101) && g.cached_at(0) == -1000000, "invalid update retains stale status");
+  check(g.update_base(0,2) && g.cache_work() == 4 && g.cached_at(3) == 4, "full rebuild");
+  check(g.update_base(1,3) && g.cache_work() == 2 && g.cached_at(3) == 7, "reuse unaffected branch");
+  check(g.update_base(2,-1) && g.cache_work() == 2 && g.cached_at(3) == 6, "negative input");
+  check(g.update_base(2,-1) && g.cache_work() == 0 && g.cached_at(3) == 6, "no-op reuse");
+  check(g.connect(0,1) && g.cached_at(3) == 6, "duplicate edit retains cache");
+  check(!g.connect(3,0) && g.cached_at(3) == 6, "rejected cycle retains cache");
+  check(g.disconnect(1,3) && g.cached_at(3) == -1000000, "edge removal invalidates");
+  check(g.update_base(2,-1) && g.cache_work() == 4 && g.cached_at(3) == 1, "rebuild after edit");
+  check(g.disconnect(1,3) && g.cached_at(3) == 1, "no-op removal retains cache");
+  check(!g.update_base(-1,0) && g.cached_at(3) == 1, "invalid index atomic");
+}
+
 pub fnc main(): void {
   exercise();
   exercise_graph();
   exercise_invalidation();
+  exercise_cache();
   stdio.stdout.println("PASS incremental-compute");
 }
