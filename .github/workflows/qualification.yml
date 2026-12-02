@@ -81,3 +81,10 @@ jobs:
           cat "$RUNNER_TEMP/two.actual"
           printf '%s\n' unsat unsat unsat unsat sat > "$RUNNER_TEMP/two.expected"
           diff -u "$RUNNER_TEMP/two.expected" "$RUNNER_TEMP/two.actual"
+      - name: Check bounded graph cycle admission
+        run: |
+          set -euo pipefail
+          z3 formal/graph-cycle.smt2 > "$RUNNER_TEMP/graph.actual"
+          cat "$RUNNER_TEMP/graph.actual"
+          printf '%s\n' unsat unsat sat sat > "$RUNNER_TEMP/graph.expected"
+          diff -u "$RUNNER_TEMP/graph.expected" "$RUNNER_TEMP/graph.actual"
