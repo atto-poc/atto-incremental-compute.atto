@@ -109,3 +109,10 @@ jobs:
           cat "$RUNNER_TEMP/cache.actual"
           printf '%s\n' unsat unsat unsat sat > "$RUNNER_TEMP/cache.expected"
           diff -u "$RUNNER_TEMP/cache.expected" "$RUNNER_TEMP/cache.actual"
+      - name: Check scalar visitation equivalence
+        run: |
+          set -euo pipefail
+          z3 formal/scalar-visitation.smt2 > "$RUNNER_TEMP/visit.actual"
+          cat "$RUNNER_TEMP/visit.actual"
+          printf '%s\n' unsat unsat unsat sat > "$RUNNER_TEMP/visit.expected"
+          diff -u "$RUNNER_TEMP/visit.expected" "$RUNNER_TEMP/visit.actual"
