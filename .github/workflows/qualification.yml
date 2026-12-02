@@ -74,3 +74,10 @@ jobs:
           cat "$RUNNER_TEMP/actual"
           printf '%s\n' unsat unsat unsat unsat unsat sat > "$RUNNER_TEMP/expected"
           diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+      - name: Check two-step incremental model
+        run: |
+          set -euo pipefail
+          z3 formal/two-step.smt2 > "$RUNNER_TEMP/two.actual"
+          cat "$RUNNER_TEMP/two.actual"
+          printf '%s\n' unsat unsat unsat unsat sat > "$RUNNER_TEMP/two.expected"
+          diff -u "$RUNNER_TEMP/two.expected" "$RUNNER_TEMP/two.actual"
