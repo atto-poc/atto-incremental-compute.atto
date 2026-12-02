@@ -72,35 +72,35 @@ fnc exercise(): void {
 // Rows are dependencies of each node; graph edits are serialized.
 define class DependencyGraph as
   let mut Array<int> edges = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
-  pub fnc has(int from,int to): bool {
-    if from < 0 || from >= 4 || to < 0 || to >= 4; do return false; fi
-    return self.edges.get(from*4+to) == 1;
+  pub fnc has(int srcNode,int dstNode): bool {
+    if srcNode < 0 || srcNode >= 4 || dstNode < 0 || dstNode >= 4; do return false; fi
+    return self.edges.get(srcNode*4+dstNode) == 1;
   }
-  pub fnc reaches(int from,int to): bool {
-    if from < 0 || from >= 4 || to < 0 || to >= 4; do return false; fi
-    if from == to; do return true; fi
-    if self.has(from,to); do return true; fi
+  pub fnc reaches(int srcNode,int dstNode): bool {
+    if srcNode < 0 || srcNode >= 4 || dstNode < 0 || dstNode >= 4; do return false; fi
+    if srcNode == dstNode; do return true; fi
+    if self.has(srcNode,dstNode); do return true; fi
     let int i = 0;
     while i < 4; do
-      if self.has(from,i) && self.has(i,to); do return true; fi
+      if self.has(srcNode,i) && self.has(i,dstNode); do return true; fi
       let int j = 0;
       while j < 4; do
-        if self.has(from,i) && self.has(i,j) && self.has(j,to); do return true; fi
+        if self.has(srcNode,i) && self.has(i,j) && self.has(j,dstNode); do return true; fi
         j = j+1;
       done
       i = i+1;
     done
     return false;
   }
-  pub fnc connect(int from,int to): bool {
-    if from < 0 || from >= 4 || to < 0 || to >= 4; do return false; fi
-    if self.reaches(to,from); do return false; fi
-    self.edges.set(from*4+to,1);
+  pub fnc connect(int srcNode,int dstNode): bool {
+    if srcNode < 0 || srcNode >= 4 || dstNode < 0 || dstNode >= 4; do return false; fi
+    if self.reaches(dstNode,srcNode); do return false; fi
+    self.edges.set(srcNode*4+dstNode,1);
     return true;
   }
-  pub fnc disconnect(int from,int to): bool {
-    if from < 0 || from >= 4 || to < 0 || to >= 4; do return false; fi
-    self.edges.set(from*4+to,0);
+  pub fnc disconnect(int srcNode,int dstNode): bool {
+    if srcNode < 0 || srcNode >= 4 || dstNode < 0 || dstNode >= 4; do return false; fi
+    self.edges.set(srcNode*4+dstNode,0);
     return true;
   }
 end
