@@ -109,17 +109,21 @@ define class DependencyGraph as
   // Return -1 for invalid positions or inconsistent cyclic graph.
   pub fnc topological_at(int position): int {
     if position < 0 || position >= 4; do return -1; fi
-    let mut Array<int> emitted = [0,0,0,0];
+    let bool emitted0 = false;
+    let bool emitted1 = false;
+    let bool emitted2 = false;
+    let bool emitted3 = false;
     let int step = 0;
     while step < 4; do
       let int chosen = -1;
       let int node = 0;
       while node < 4; do
-        if emitted.get(node) == 0; do
+        if !((node == 0 && emitted0) || (node == 1 && emitted1) || (node == 2 && emitted2) || (node == 3 && emitted3)); do
           let bool ready = true;
           let int pred = 0;
           while pred < 4; do
-            if self.has(pred,node) && emitted.get(pred) == 0; do ready = false; fi
+            val donePred = (pred == 0 && emitted0) || (pred == 1 && emitted1) || (pred == 2 && emitted2) || (pred == 3 && emitted3);
+            if self.has(pred,node) && !donePred; do ready = false; fi
             pred = pred+1;
           done
           if ready && chosen == -1; do chosen = node; fi
@@ -128,7 +132,10 @@ define class DependencyGraph as
       done
       if chosen == -1; do return -1; fi
       if step == position; do return chosen; fi
-      emitted.set(chosen,1);
+      if chosen == 0; do emitted0 = true; fi
+      if chosen == 1; do emitted1 = true; fi
+      if chosen == 2; do emitted2 = true; fi
+      if chosen == 3; do emitted3 = true; fi
       step = step+1;
     done
     return -1;
@@ -191,8 +198,9 @@ define class DependencyGraph as
     if changed < 0 || changed >= 4 || value < -100 || value > 100; do return false; fi
     let bool rebuild = !self.cacheValid;
     let bool altered = self.cachedBases.get(changed) != value;
-    self.cachedBases.set(changed,value);
     self.cacheWork = 0;
+    if !rebuild && !altered; do return true; fi
+    self.cachedBases.set(changed,value);
     let int step = 0;
     while step < 4; do
       val node = self.topological_at(step);
